@@ -4,6 +4,8 @@ Reconstrução em **Power BI** do *Painel de Adesões ao SISAN* (Sistema Naciona
 
 O objetivo foi refazer o mesmo produto em outra ferramenta, do ETL ao layout, e documentar a tradução de **Set Analysis (Qlik) → DAX (Power BI)**. Uso **apenas dados públicos** (MDS e IBGE).
 
+**[Ver a versão web do painel](https://marcos-ti.github.io/powerbi-sisan/)**: abre no navegador, sem login. É uma réplica em HTML com os mesmos números, gráficos e filtros do .pbix, gerada a partir dos CSVs por `scripts/gerar_site.js` (código em `site/`).
+
 ![Monitoramento das adesões](prints/01-monitoramento.jpg)
 
 ## Perguntas que o painel responde
