@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de Adesões ao SISAN · versão web</title>
+<meta name="description" content="Adesão dos municípios brasileiros ao SISAN: indicadores, evolução, mapa e lista de municípios, com dados públicos do MDS e do IBGE.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root {
+  color-scheme: light;
+  --marca: #164e84;
+  --fundo: #f3f5f8;
+  --superficie: #ffffff;
+  --texto: #191919;
+  --texto-2: #5c5c5c;
+  --borda: #dde2e8;
+  --grade: #e8ebef;
+  --aderido: #257de0;      /* slot 1 da paleta validada */
+  --nao-aderido: #f47230;  /* slot 2 */
+  --barra: #257de0;
+  --hover: #eef3fa;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --fundo: #111418;
+    --superficie: #191919;
+    --texto: #efefef;
+    --texto-2: #a3a3a3;
+    --borda: #30353b;
+    --grade: #2a2e33;
+    --aderido: #338ced;
+    --nao-aderido: #e76624;
+    --barra: #338ced;
+    --hover: #222a35;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fundo); color: var(--texto); }
+header { background: var(--marca); color: #fff; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+header h1 { font-size: 20px; margin: 0; font-weight: 650; }
+header p { margin: 0; opacity: .85; font-size: 13px; }
+nav { display: flex; gap: 4px; margin-left: auto; }
+nav button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.45); border-radius: 6px; padding: 6px 14px; font: inherit; cursor: pointer; }
+nav button[aria-selected="true"] { background: #fff; color: var(--marca); font-weight: 600; }
+main { max-width: 1320px; margin: 0 auto; padding: 16px 24px 32px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 12px; }
+.filtros label { display: flex; flex-direction: column; font-size: 12px; color: var(--texto-2); gap: 2px; }
+.filtros select { font: inherit; padding: 5px 8px; border: 1px solid var(--borda); border-radius: 6px; background: var(--superficie); color: var(--texto); min-width: 120px; }
+.filtros button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); cursor: pointer; }
+.recorte { font-size: 13px; color: var(--texto-2); margin: 0 0 12px; }
+.filtros select[data-filtro="porte"] { max-width: 190px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.kpi { background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px; padding: 12px 14px; }
+.kpi span { display: block; font-size: 12.5px; color: var(--texto-2); }
+.kpi strong { display: block; font-size: 30px; font-weight: 650; color: var(--texto); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.kpi small { color: var(--texto-2); font-size: 12px; }
+.grade { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+.card { background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.card h2 { font-size: 15px; margin: 0 0 8px; font-weight: 620; }
+.card .nota { font-size: 12px; color: var(--texto-2); margin: 6px 0 0; }
+.c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c6 { grid-column: span 6; } .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+@media (max-width: 900px) { .c4, .c5, .c6, .c7, .c8 { grid-column: span 12; } nav { margin-left: 0; } }
+svg text { fill: var(--texto-2); font-size: 11px; }
+svg .rotulo { fill: var(--texto); font-size: 11px; font-variant-numeric: tabular-nums; }
+.legenda { display: flex; gap: 14px; font-size: 12.5px; color: var(--texto); margin-bottom: 6px; flex-wrap: wrap; }
+.legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+#mapa { height: 460px; border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grade); }
+th { font-weight: 600; color: var(--texto-2); font-size: 12px; }
+td.n, th.n { text-align: right; }
+tfoot td { font-weight: 650; border-bottom: none; }
+tbody tr:hover { background: var(--hover); }
+.mini { display: inline-block; height: 8px; border-radius: 0 4px 4px 0; background: var(--barra); vertical-align: middle; margin-left: 6px; }
+.sit i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.busca { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.busca input { font: inherit; padding: 6px 10px; border: 1px solid var(--borda); border-radius: 6px; background: var(--superficie); color: var(--texto); min-width: 260px; }
+.paginas { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; font-size: 13px; color: var(--texto-2); }
+.paginas button { font: inherit; padding: 4px 10px; border: 1px solid var(--borda); border-radius: 6px; background: var(--superficie); color: var(--texto); cursor: pointer; }
+.paginas button:disabled { opacity: .4; cursor: default; }
+.dica { position: fixed; pointer-events: none; background: var(--superficie); color: var(--texto); border: 1px solid var(--borda); border-radius: 6px; padding: 6px 9px; font-size: 12.5px; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; z-index: 1000; white-space: nowrap; }
+.dica b { font-variant-numeric: tabular-nums; }
+footer { max-width: 1320px; margin: 0 auto; padding: 0 24px 32px; font-size: 12.5px; color: var(--texto-2); }
+footer a, .card a { color: var(--aderido); }
+[hidden] { display: none !important; }
+.leaflet-container { background: var(--fundo); font: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Painel de Adesões ao SISAN</h1>
+    <p>Sistema Nacional de Segurança Alimentar e Nutricional · adesão dos municípios</p>
+  </div>
+  <nav role="tablist" aria-label="Páginas do painel">
+    <button role="tab" aria-selected="true" data-pagina="monitoramento">Monitoramento</button>
+    <button role="tab" aria-selected="false" data-pagina="perfil">Perfil dos aderidos</button>
+    <button role="tab" aria-selected="false" data-pagina="municipios">Municípios</button>
+  </nav>
+</header>
+
+<main>
+  <div class="filtros" id="filtros"></div>
+  <p class="recorte" id="recorte" aria-live="polite"></p>
+
+  <section class="kpis" aria-label="Indicadores">
+    <div class="kpi"><span>Total de municípios</span><strong id="k-total">–</strong></div>
+    <div class="kpi"><span>Municípios aderidos</span><strong id="k-aderidos">–</strong></div>
+    <div class="kpi"><span>Municípios sem adesão</span><strong id="k-sem">–</strong></div>
+    <div class="kpi"><span>% de municípios aderidos</span><strong id="k-pct">–</strong></div>
+    <div class="kpi"><span>% da população em municípios aderidos</span><strong id="k-pop">–</strong></div>
+    <div class="kpi"><span>Última resolução</span><strong id="k-ultima">–</strong><small id="k-ultima-n"></small></div>
+  </section>
+
+  <section data-pagina="monitoramento" class="grade">
+    <div class="card c7">
+      <h2>Adesões por ano</h2>
+      <div id="g-ano"></div>
+    </div>
+    <div class="card c5">
+      <h2>Municípios aderidos (acumulado)</h2>
+      <div id="g-acum"></div>
+    </div>
+    <div class="card c12">
+      <h2>Situação de adesão dos municípios</h2>
+      <div class="legenda"><span><i style="background:var(--aderido)"></i>Aderido</span><span><i style="background:var(--nao-aderido)"></i>Não aderido</span></div>
+      <div id="mapa" role="img" aria-label="Mapa do Brasil com um ponto por município, colorido pela situação de adesão"></div>
+      <p class="nota">Cada ponto fica no centro geométrico do território do município (malha do IBGE), não na sede: é uma aproximação. Passe o mouse num ponto para ver o município.</p>
+    </div>
+  </section>
+
+  <section data-pagina="perfil" class="grade" hidden>
+    <div class="card c6">
+      <h2>% de municípios aderidos por UF</h2>
+      <div id="g-uf"></div>
+    </div>
+    <div class="card c6">
+      <h2>Por grande região</h2>
+      <table id="t-regiao"></table>
+      <h2 style="margin-top:18px">Recortes territoriais</h2>
+      <table id="t-recortes"></table>
+      <h2 style="margin-top:18px">Por porte populacional (Censo 2022)</h2>
+      <table id="t-porte"></table>
+    </div>
+  </section>
+
+  <section data-pagina="municipios" class="grade" hidden>
+    <div class="card c12">
+      <div class="busca">
+        <input type="search" id="busca" placeholder="Buscar município…" aria-label="Buscar município">
+        <span id="busca-n" class="recorte" style="margin:0"></span>
+      </div>
+      <div style="overflow-x:auto"><table id="t-mun"></table></div>
+      <div class="paginas"><button id="pg-ant">Anterior</button><span id="pg-info"></span><button id="pg-prox">Próxima</button></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Versão web do painel feito em Power BI (o original do MDS é em Qlik Sense). Fontes: lista de municípios aderidos publicada pelo MDS; códigos, população (Censo 2022) e malha municipal do IBGE; listas do Semiárido, Amazônia Legal e regiões metropolitanas do IBGE. Projeto, dados e arquivo .pbix: <a href="https://github.com/marcos-ti/powerbi-sisan">github.com/marcos-ti/powerbi-sisan</a> · Marcos Faria · <a href="https://www.linkedin.com/in/marcosavf/">LinkedIn</a></p>
+</footer>
+
+<div class="dica" id="dica" role="tooltip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+const fmt = new Intl.NumberFormat("pt-BR");
+const fmtPct = new Intl.NumberFormat("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const dataBR = (iso) => iso ? iso.split("-").reverse().join("/") : "";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const cor = (nome) => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+
+let M = [];          // municípios
+const filtro = {};   // filtros ativos
+let pagina = 0;
+
+// ---------- filtros ----------
+const FILTROS = [
+  { id: "situacao", rotulo: "Situação", valor: (m) => m.aderido ? "Aderido" : "Não aderido" },
+  { id: "regiao", rotulo: "Região", valor: (m) => m.regiao, ordem: (m) => m.regiao_ordem },
+  { id: "uf", rotulo: "UF", valor: (m) => m.uf },
+  { id: "porte", rotulo: "Porte populacional", valor: (m) => m.faixa_porte, ordem: (m) => m.faixa_porte_ordem },
+  { id: "ano", rotulo: "Ano de adesão", valor: (m) => m.ano || null },
+  { id: "capital", rotulo: "Capital", valor: (m) => m.capital ? "Sim" : "Não" },
+  { id: "semiarido", rotulo: "Semiárido", valor: (m) => m.semiarido ? "Sim" : "Não" },
+  { id: "amazonia", rotulo: "Amazônia Legal", valor: (m) => m.amazonia_legal ? "Sim" : "Não" },
+  { id: "rm", rotulo: "Região metropolitana", valor: (m) => m.pertence_rm ? "Sim" : "Não" },
+];
+
+function montarFiltros() {
+  const box = $("filtros");
+  for (const f of FILTROS) {
+    const vals = new Map();
+    for (const m of M) { const v = f.valor(m); if (v != null && !vals.has(v)) vals.set(v, f.ordem ? f.ordem(m) : v); }
+    const opcoes = [...vals.entries()].sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0).map(([v]) => v);
+    const lab = document.createElement("label");
+    lab.innerHTML = `${f.rotulo}<select data-filtro="${f.id}"><option value="">Todos</option>${opcoes.map((o) => `<option>${esc(o)}</option>`).join("")}</select>`;
+    box.appendChild(lab);
+  }
+  const limpar = document.createElement("button");
+  limpar.textContent = "Limpar filtros";
+  limpar.onclick = () => { box.querySelectorAll("select").forEach((s) => s.value = ""); for (const k in filtro) delete filtro[k]; atualizar(); };
+  box.appendChild(limpar);
+  box.addEventListener("change", (e) => {
+    const id = e.target.dataset.filtro; if (!id) return;
+    if (e.target.value) filtro[id] = e.target.value; else delete filtro[id];
+    pagina = 0; atualizar();
+  });
+}
+
+// "Ano de adesão" funciona como no Power BI: filtra as adesões (aderido no ano), não os municípios.
+function recorte() {
+  const dims = FILTROS.filter((f) => f.id !== "ano" && filtro[f.id]);
+  const ano = filtro.ano;
+  const lista = M.filter((m) => dims.every((f) => f.valor(m) === filtro[f.id]));
+  for (const m of lista) m.noRecorte = m.aderido && (!ano || m.ano === ano);
+  return { lista, ano };
+}
+
+// ---------- componentes SVG ----------
+const dica = $("dica");
+function mostrarDica(e, html) { dica.innerHTML = html; dica.style.display = "block"; const x = Math.min(e.clientX + 14, innerWidth - dica.offsetWidth - 8); dica.style.left = x + "px"; dica.style.top = (e.clientY + 14) + "px"; }
+function esconderDica() { dica.style.display = "none"; }
+document.addEventListener("scroll", esconderDica, { passive: true });
+
+// barras verticais (anos), com hit-area maior que a barra
+function barrasAno(el, dados, destaque) {
+  const W = el.clientWidth || 600, H = 240, ml = 36, mr = 8, mt = 18, mb = 22;
+  const max = Math.max(1, ...dados.map((d) => d.v));
+  const passo = niceStep(max), topo = Math.ceil(max / passo) * passo;
+  const bw = (W - ml - mr) / dados.length, y = (v) => mt + (H - mt - mb) * (1 - v / topo);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Adesões por ano">`;
+  for (let t = 0; t <= topo; t += passo) s += `<line x1="${ml}" x2="${W - mr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grade)"/><text x="${ml - 6}" y="${y(t) + 4}" text-anchor="end">${fmt.format(t)}</text>`;
+  dados.forEach((d, i) => {
+    const x = ml + i * bw, w = Math.max(2, bw - 6), h = y(0) - y(d.v);
+    const op = destaque && destaque !== d.k ? 0.35 : 1;
+    s += `<g class="hit" data-i="${i}"><rect x="${x}" y="${mt}" width="${bw}" height="${H - mt - mb}" fill="transparent"/>`;
+    if (d.v > 0) s += `<path d="${barraArredondada(x + 3, y(d.v), w, h)}" fill="var(--barra)" opacity="${op}"/>`;
+    s += `<text class="rotulo" x="${x + bw / 2}" y="${y(d.v) - 5}" text-anchor="middle">${d.v ? fmt.format(d.v) : ""}</text>`;
+    s += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${d.k}</text></g>`;
+  });
+  el.innerHTML = s + `<line x1="${ml}" x2="${W - mr}" y1="${y(0)}" y2="${y(0)}" stroke="var(--texto-2)"/></svg>`;
+  el.querySelectorAll(".hit").forEach((g) => {
+    const d = dados[g.dataset.i];
+    g.addEventListener("mousemove", (e) => mostrarDica(e, `${d.k}: <b>${fmt.format(d.v)}</b> adesões`));
+    g.addEventListener("mouseleave", esconderDica);
+  });
+}
+
+// linha do acumulado, com mira e dica
+function linhaAcum(el, dados) {
+  const W = el.clientWidth || 450, H = 240, ml = 44, mr = 30, mt = 18, mb = 22;
+  const max = Math.max(1, ...dados.map((d) => d.v));
+  const passo = niceStep(max), topo = Math.ceil(max / passo) * passo;
+  const x = (i) => ml + (W - ml - mr) * (dados.length < 2 ? 0.5 : i / (dados.length - 1));
+  const y = (v) => mt + (H - mt - mb) * (1 - v / topo);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Municípios aderidos acumulados por ano">`;
+  for (let t = 0; t <= topo; t += passo) s += `<line x1="${ml}" x2="${W - mr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grade)"/><text x="${ml - 6}" y="${y(t) + 4}" text-anchor="end">${fmt.format(t)}</text>`;
+  s += `<polyline fill="none" stroke="var(--barra)" stroke-width="2" stroke-linejoin="round" points="${dados.map((d, i) => `${x(i)},${y(d.v)}`).join(" ")}"/>`;
+  dados.forEach((d, i) => { if (i % 2 === (dados.length - 1) % 2) s += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${d.k}</text>`; });
+  const u = dados[dados.length - 1];
+  if (u) s += `<circle cx="${x(dados.length - 1)}" cy="${y(u.v)}" r="4" fill="var(--barra)" stroke="var(--superficie)" stroke-width="2"/><text class="rotulo" x="${x(dados.length - 1)}" y="${y(u.v) - 9}" text-anchor="end">${fmt.format(u.v)}</text>`;
+  s += `<line id="mira" y1="${mt}" y2="${H - mb}" stroke="var(--texto-2)" stroke-dasharray="3 3" visibility="hidden"/><circle id="mira-p" r="5" fill="var(--barra)" stroke="var(--superficie)" stroke-width="2" visibility="hidden"/>`;
+  s += `<rect x="${ml}" y="${mt}" width="${W - ml - mr}" height="${H - mt - mb}" fill="transparent" id="mira-area"/></svg>`;
+  el.innerHTML = s;
+  const area = el.querySelector("#mira-area"), mira = el.querySelector("#mira"), mp = el.querySelector("#mira-p"), svg = el.querySelector("svg");
+  area.addEventListener("mousemove", (e) => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(dados.length - 1, Math.round((px - ml) / ((W - ml - mr) / Math.max(1, dados.length - 1)))));
+    const d = dados[i];
+    mira.setAttribute("x1", x(i)); mira.setAttribute("x2", x(i)); mira.setAttribute("visibility", "visible");
+    mp.setAttribute("cx", x(i)); mp.setAttribute("cy", y(d.v)); mp.setAttribute("visibility", "visible");
+    mostrarDica(e, `Até ${d.k}: <b>${fmt.format(d.v)}</b> municípios aderidos`);
+  });
+  area.addEventListener("mouseleave", () => { mira.setAttribute("visibility", "hidden"); mp.setAttribute("visibility", "hidden"); esconderDica(); });
+}
+
+// barras horizontais (% por UF)
+function barrasUF(el, dados) {
+  const W = el.clientWidth || 560, lh = 19, mt = 4, ml = 34, mr = 52, H = mt + dados.length * lh + 4;
+  const x = (v) => ml + (W - ml - mr) * v;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Percentual de municípios aderidos por UF">`;
+  dados.forEach((d, i) => {
+    const yy = mt + i * lh;
+    s += `<g class="hit" data-i="${i}"><rect x="0" y="${yy}" width="${W}" height="${lh}" fill="transparent"/>`;
+    s += `<text x="${ml - 6}" y="${yy + 13}" text-anchor="end">${d.k}</text>`;
+    if (d.v > 0) s += `<path d="${barraHoriz(ml, yy + 3, x(d.v) - ml, lh - 6)}" fill="var(--barra)"/>`;
+    s += `<text class="rotulo" x="${x(d.v) + 5}" y="${yy + 13}">${fmtPct.format(d.v)}</text></g>`;
+  });
+  el.innerHTML = s + `<line x1="${ml}" x2="${ml}" y1="0" y2="${H}" stroke="var(--texto-2)"/></svg>`;
+  el.querySelectorAll(".hit").forEach((g) => {
+    const d = dados[g.dataset.i];
+    g.addEventListener("mousemove", (e) => mostrarDica(e, `${esc(d.nome)}: <b>${fmtPct.format(d.v)}</b> · ${fmt.format(d.a)} de ${fmt.format(d.t)}`));
+    g.addEventListener("mouseleave", esconderDica);
+  });
+}
+
+function niceStep(max) { const r = max / 4, p = Math.pow(10, Math.floor(Math.log10(r))), n = r / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+function barraArredondada(x, y, w, h) { const r = Math.min(4, w / 2, h); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function barraHoriz(x, y, w, h) { const r = Math.min(4, h / 2, w); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+
+// ---------- mapa ----------
+let mapa, camada;
+function montarMapa() {
+  mapa = L.map("mapa", { preferCanvas: true, zoomSnap: 0.25, minZoom: 3, maxBounds: [[-45, -90], [15, -20]] });
+  enquadrar();
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 11, opacity: 0.55,
+  }).addTo(mapa);
+  camada = L.layerGroup().addTo(mapa);
+}
+function enquadrar() { mapa.invalidateSize(); mapa.fitBounds([[-33.8, -74], [5.3, -34.8]]); }
+function desenharMapa(lista) {
+  if (!mapa) return;
+  camada.clearLayers();
+  const ca = cor("--aderido"), cn = cor("--nao-aderido"), borda = cor("--superficie");
+  // não aderidos primeiro, aderidos por cima (os pontos se sobrepõem no zoom do Brasil)
+  const ordem = [...lista].sort((a, b) => a.noRecorte - b.noRecorte);
+  for (const m of ordem) {
+    if (m.latitude == null) continue;
+    L.circleMarker([m.latitude, m.longitude], { radius: 3.5, weight: 0.6, color: borda, fillColor: m.noRecorte ? ca : cn, fillOpacity: 0.9 })
+      .bindTooltip(`<b>${esc(m.municipio)} (${m.uf})</b><br>${m.noRecorte ? "Aderido · " + esc(m.resolucao) : "Não aderido"}`, { direction: "top" })
+      .addTo(camada);
+  }
+}
+
+// ---------- tabelas ----------
+function tabelaGrupo(el, grupos, rotulo) {
+  let tA = 0, tT = 0, linhas = "";
+  const maxPct = 1;
+  for (const g of grupos) {
+    tA += g.a; tT += g.t;
+    const p = g.t ? g.a / g.t : 0;
+    linhas += `<tr><td>${esc(g.k)}</td><td class="n">${fmt.format(g.a)}</td><td class="n">${fmt.format(g.t - g.a)}</td><td class="n">${fmt.format(g.t)}</td><td class="n">${fmtPct.format(p)}<span class="mini" style="width:${Math.round(60 * p / maxPct)}px"></span></td></tr>`;
+  }
+  el.innerHTML = `<thead><tr><th>${rotulo}</th><th class="n">Com adesão</th><th class="n">Sem adesão</th><th class="n">Total</th><th class="n">% aderidos</th></tr></thead><tbody>${linhas}</tbody>` +
+    `<tfoot><tr><td>Total</td><td class="n">${fmt.format(tA)}</td><td class="n">${fmt.format(tT - tA)}</td><td class="n">${fmt.format(tT)}</td><td class="n">${tT ? fmtPct.format(tA / tT) : "–"}</td></tr></tfoot>`;
+}
+function agrupar(lista, chave, ordem) {
+  const g = new Map();
+  for (const m of lista) { const k = chave(m); const o = g.get(k) || { k, a: 0, t: 0, o: ordem ? ordem(m) : k }; o.t++; if (m.noRecorte) o.a++; g.set(k, o); }
+  return [...g.values()].sort((a, b) => a.o < b.o ? -1 : a.o > b.o ? 1 : 0);
+}
+
+function tabelaMunicipios(lista) {
+  const q = $("busca").value.trim().toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+  const filtrada = q ? lista.filter((m) => m.busca.includes(q)) : lista;
+  const porPag = 25, total = filtrada.length, nPag = Math.max(1, Math.ceil(total / porPag));
+  pagina = Math.min(pagina, nPag - 1);
+  const fatia = filtrada.slice(pagina * porPag, pagina * porPag + porPag);
+  $("t-mun").innerHTML = `<thead><tr><th>Município</th><th>UF</th><th>Situação</th><th>Resolução de adesão</th><th>Data de adesão</th><th class="n">População 2022</th><th>Porte</th></tr></thead><tbody>` +
+    fatia.map((m) => `<tr><td>${esc(m.municipio)}</td><td>${m.uf}</td><td class="sit"><i style="background:var(${m.noRecorte ? "--aderido" : "--nao-aderido"})"></i>${m.noRecorte ? "Aderido" : "Não aderido"}</td><td>${m.noRecorte ? esc(m.resolucao) : "—"}</td><td>${m.noRecorte ? dataBR(m.data_adesao) : "—"}</td><td class="n">${m.populacao_2022 == null ? "—" : fmt.format(m.populacao_2022)}</td><td>${esc(m.faixa_porte)}</td></tr>`).join("") + "</tbody>";
+  $("busca-n").textContent = `${fmt.format(total)} municípios`;
+  $("pg-info").textContent = `Página ${pagina + 1} de ${nPag}`;
+  $("pg-ant").disabled = pagina === 0; $("pg-prox").disabled = pagina >= nPag - 1;
+}
+
+// ---------- atualização ----------
+function atualizar() {
+  const { lista, ano } = recorte();
+  const ader = lista.filter((m) => m.noRecorte);
+  const popT = lista.reduce((s, m) => s + (m.populacao_2022 || 0), 0);
+  const popA = ader.reduce((s, m) => s + (m.populacao_2022 || 0), 0);
+  $("k-total").textContent = fmt.format(lista.length);
+  $("k-aderidos").textContent = fmt.format(ader.length);
+  $("k-sem").textContent = fmt.format(lista.length - ader.length);
+  $("k-pct").textContent = lista.length ? fmtPct.format(ader.length / lista.length) : "–";
+  $("k-pop").textContent = popT ? fmtPct.format(popA / popT) : "–";
+  const ultima = ader.reduce((u, m) => m.data_adesao > u ? m.data_adesao : u, "");
+  $("k-ultima").textContent = ultima ? dataBR(ultima) : "–";
+  $("k-ultima-n").textContent = ultima ? `${fmt.format(ader.filter((m) => m.data_adesao === ultima).length)} municípios nessa resolução` : "";
+  const ativos = FILTROS.filter((f) => filtro[f.id]).map((f) => `${f.rotulo}: ${filtro[f.id]}`);
+  $("recorte").textContent = ativos.length ? "Recorte: " + ativos.join(" · ") : "Sem filtros: Brasil";
+
+  // por ano: usa os municípios do recorte (o filtro de ano só destaca a barra)
+  const anos = new Map();
+  for (const m of lista) if (m.aderido) anos.set(m.ano, (anos.get(m.ano) || 0) + 1);
+  const ks = [...anos.keys()].sort();
+  const serie = [];
+  if (ks.length) for (let a = +ks[0]; a <= +ks[ks.length - 1]; a++) serie.push({ k: String(a), v: anos.get(String(a)) || 0 });
+  barrasAno($("g-ano"), serie, ano);
+  let acc = 0; linhaAcum($("g-acum"), serie.map((d) => ({ k: d.k, v: (acc += d.v) })));
+
+  desenharMapa(lista);
+
+  const ufs = agrupar(lista, (m) => m.uf).map((g) => ({ k: g.k, v: g.t ? g.a / g.t : 0, a: g.a, t: g.t, nome: lista.find((m) => m.uf === g.k).uf_nome }));
+  ufs.sort((a, b) => b.v - a.v || a.k.localeCompare(b.k));
+  barrasUF($("g-uf"), ufs);
+  tabelaGrupo($("t-regiao"), agrupar(lista, (m) => m.regiao, (m) => m.regiao_ordem), "Região");
+  const recs = [["Capitais", (m) => m.capital], ["Semiárido", (m) => m.semiarido], ["Amazônia Legal", (m) => m.amazonia_legal], ["Regiões metropolitanas", (m) => m.pertence_rm]]
+    .map(([k, f]) => { const l = lista.filter(f); return { k, a: l.filter((m) => m.noRecorte).length, t: l.length }; });
+  tabelaGrupoSemTotal($("t-recortes"), recs);
+  tabelaGrupo($("t-porte"), agrupar(lista, (m) => m.faixa_porte, (m) => m.faixa_porte_ordem), "Porte");
+  tabelaMunicipios(lista);
+}
+function tabelaGrupoSemTotal(el, grupos) { tabelaGrupo(el, grupos, "Recorte"); el.querySelector("tfoot").remove(); }
+
+// ---------- páginas ----------
+function mostrarPagina(nome) {
+  if (!document.querySelector(`nav button[data-pagina="${nome}"]`)) nome = "monitoramento";
+  document.querySelectorAll("nav button").forEach((x) => x.setAttribute("aria-selected", x.dataset.pagina === nome));
+  document.querySelectorAll("main section[data-pagina]").forEach((s) => s.hidden = s.dataset.pagina !== nome);
+  atualizar();
+  if (nome === "monitoramento" && mapa) enquadrar();
+}
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
+  if (location.hash.slice(1) === b.dataset.pagina) mostrarPagina(b.dataset.pagina);
+  else location.hash = b.dataset.pagina;   // dispara hashchange
+}));
+addEventListener("hashchange", () => mostrarPagina(location.hash.slice(1)));
+$("busca").addEventListener("input", () => { pagina = 0; tabelaMunicipios(recorte().lista); });
+$("pg-ant").onclick = () => { pagina--; tabelaMunicipios(recorte().lista); };
+$("pg-prox").onclick = () => { pagina++; tabelaMunicipios(recorte().lista); };
+let tRes; addEventListener("resize", () => { clearTimeout(tRes); tRes = setTimeout(atualizar, 150); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", atualizar);
+
+fetch("dados.json").then((r) => r.json()).then((d) => {
+  const c = d.campos;
+  M = d.municipios.map((l) => {
+    const m = Object.fromEntries(c.map((k, i) => [k, l[i]]));
+    m.aderido = !!m.data_adesao; m.ano = m.data_adesao ? m.data_adesao.slice(0, 4) : null;
+    m.busca = m.municipio.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+    return m;
+  }).sort((a, b) => a.municipio.localeCompare(b.municipio, "pt-BR"));
+  montarFiltros();
+  try { montarMapa(); } catch (e) { $("mapa").textContent = "Não foi possível carregar o mapa."; }
+  mostrarPagina(location.hash.slice(1));
+}).catch(() => { $("recorte").textContent = "Não foi possível carregar os dados."; });
+</script>
+</body>
+</html>
