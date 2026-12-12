@@ -1,0 +1,382 @@
+table _Medidas
+	lineageTag: 7bf4917c-3bd4-4abe-ae51-1104d191254e
+
+	/// Qlik: Count({1} DISTINCT CodMun)
+	///   {1} = ignora todas as seleções. No DAX: REMOVEFILTERS() / ALL().
+	///   Aqui NÃO uso REMOVEFILTERS porque quero que o cartão responda a UF/Região.
+	///   Se quiser o "Brasil fixo", veja [Total de municípios (Brasil)].
+	measure 'Total de municípios' = COUNTROWS ( dim_municipio )
+		formatString: #,0
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: 44be6025-4320-44ed-a39b-89c7f610ba83
+
+	/// Qlik: Count({1} DISTINCT CodMun)  → literalmente ignora tudo
+	measure 'Total de municípios (Brasil)' = CALCULATE ( COUNTROWS ( dim_municipio ), REMOVEFILTERS () )
+		formatString: #,0
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: 4e35c063-ecaf-453e-a79f-0aa1642a42a6
+
+	/// Qlik: Count({<Adesao={'Sim'}>} DISTINCT CodMun)
+	///   No DAX não precisamos do filtro: o fato SÓ tem aderidos. Contar linhas do
+	///   fato já é o "Adesao = Sim". O filtro de data (dCalendario) e os filtros
+	///   de município chegam pelos relacionamentos.
+	measure 'Municípios aderidos' = DISTINCTCOUNT ( fato_adesao[cod_ibge] )
+		formatString: #,0
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: 856e46bb-3259-461f-ab9f-8370daed3bc6
+
+	/// Versão "Set Analysis explícito" (didática). Dá o mesmo número SEM filtro de
+	/// ano. Repare: esta NÃO responde ao calendário, porque usa a coluna da dimensão.
+	/// Qlik: Count({<Adesao={'Sim'}>} DISTINCT CodMun)
+	measure 'Municípios aderidos (via dimensão)' =
+			CALCULATE (
+			    COUNTROWS ( dim_municipio ),
+			    dim_municipio[situacao] = "Aderido"
+			)
+		formatString: #,0
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: c1874b8e-4a89-419a-a9b1-66fdd5d4c9d9
+
+	/// Atenção, igual ao Qlik: o filtro do CALCULATE SUBSTITUI a seleção do usuário
+	/// na coluna situacao, como {<Adesao={'Sim'}>} substitui a seleção em Adesao.
+	/// Se o usuário selecionar "Não aderido", esta medida continua mostrando 2.568.
+	/// Para INTERSECTAR (como {<Adesao*={'Sim'}>} no Qlik), use KEEPFILTERS:
+	measure 'Municípios aderidos (respeita seleção)' =
+			CALCULATE (
+			    COUNTROWS ( dim_municipio ),
+			    KEEPFILTERS ( dim_municipio[situacao] = "Aderido" )
+			)
+		formatString: #,0
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: 9be0898b-c5ab-4ab7-a384-e3ef65297878
+
+	/// Qlik: Count({<Adesao={'Não'}>} DISTINCT CodMun)
+	///   ou  Count({1} DISTINCT CodMun) - Count({<Adesao={'Sim'}>} DISTINCT CodMun)
+	measure 'Municípios sem adesão' = [Total de municípios] - [Municípios aderidos]
+		formatString: #,0
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: 97b6010e-0b65-4c47-a9b1-964b8c5c1fd5
+
+	/// Qlik: Num(Count({<Adesao={'Sim'}>} DISTINCT CodMun) / Count(DISTINCT CodMun), '#.##0,0%')
+	measure '% de adesão' = DIVIDE ( [Municípios aderidos], [Total de municípios] )
+		formatString: 0.0%
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: f736a8fb-88ff-4df3-ab88-695ffe436581
+
+	/// Qlik: Sum({<Adesao={'Sim'}>} Habitantes)
+	///   SUMX percorre o fato e busca a população na dimensão (RELATED = "lookup"
+	///   pelo relacionamento; no Qlik a associação já faz isso sozinha).
+	measure 'População em municípios aderidos' = SUMX ( fato_adesao, RELATED ( dim_municipio[populacao_2022] ) )
+		formatString: #,0
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: e921a10a-68ab-43d7-ad64-fb5780b6cbf6
+
+	/// Qlik: Sum(Habitantes)
+	measure 'População total' = SUM ( dim_municipio[populacao_2022] )
+		formatString: #,0
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: 981c75f8-fbe4-4ca0-a58d-4e43f9ba2d9d
+
+	/// Qlik: Sum({<Adesao={'Sim'}>} Habitantes) / Sum(Habitantes)
+	measure '% da população em municípios aderidos' = DIVIDE ( [População em municípios aderidos], [População total] )
+		formatString: 0.0%
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: 524f5185-356e-45fa-ab59-9d1524232d51
+
+	/// Qlik: Sum({<Adesao={'Não'}>} Habitantes)
+	measure 'População em municípios sem adesão' = [População total] - [População em municípios aderidos]
+		formatString: #,0
+		displayFolder: 1. CONTAGENS BÁSICAS
+		lineageTag: f3061cd5-e2af-429b-a876-ce81d262a3c8
+
+	/// Qlik (gráfico de barras com dimensão Ano): Count(DISTINCT CodMun)
+	///   No Power BI é a própria [Municípios aderidos] com eixo dCalendario[Ano].
+	measure 'Adesões no período' = [Municípios aderidos]
+		formatString: #,0
+		displayFolder: 2. TEMPO
+		lineageTag: b2588fe3-ecb3-4d77-a7e1-f984d089374b
+
+	/// Qlik: RangeSum(Above(Count(DISTINCT CodMun), 0, RowNo()))
+	///   ou a opção "Modificador: Acumulação" da medida no gráfico.
+	///   DAX: tira o filtro de data e refaz "até a última data do contexto".
+	measure 'Aderidos (acumulado)' =
+			VAR _UltimaData = MAX ( dCalendario[Data] )
+			RETURN
+			    CALCULATE (
+			        [Municípios aderidos],
+			        REMOVEFILTERS ( dCalendario ),
+			        dCalendario[Data] <= _UltimaData
+			    )
+		formatString: #,0
+		displayFolder: 2. TEMPO
+		lineageTag: 2205adcf-ce7e-4d01-ae7e-100608edd799
+
+	/// Qlik: Count({<Ano={"$(=Max(Ano)-1)"}>} DISTINCT CodMun)
+	///   Set Analysis com expansão de dólar ↔ função de inteligência de tempo.
+	measure 'Adesões no ano anterior' = CALCULATE ( [Municípios aderidos], SAMEPERIODLASTYEAR ( dCalendario[Data] ) )
+		formatString: #,0
+		displayFolder: 2. TEMPO
+		lineageTag: 56049dff-f58a-4852-a237-13b2134e3880
+
+	/// Qlik: (Count({<Ano={$(=Max(Ano))}>} ...) - Count({<Ano={$(=Max(Ano)-1)}>} ...)) / Count({<Ano={$(=Max(Ano)-1)}>} ...)
+	measure 'Variação vs ano anterior %' = DIVIDE ( [Adesões no período] - [Adesões no ano anterior], [Adesões no ano anterior] )
+		formatString: 0.0%
+		displayFolder: 2. TEMPO
+		lineageTag: 07da0da4-a21c-4df1-a22b-742b94364fe3
+
+	/// Qlik: Count({<Ano={"<=2023"}>} DISTINCT CodMun)   → busca numérica no Set
+	measure 'Aderidos até 2023' = CALCULATE ( [Municípios aderidos], dCalendario[Ano] <= 2023 )
+		formatString: #,0
+		displayFolder: 2. TEMPO
+		lineageTag: a20167ff-1de6-4c57-a781-f4744265df3d
+
+	/// Qlik: Count({<Ano={">=2024"}>} DISTINCT CodMun)
+	measure 'Aderidos de 2024 em diante' = CALCULATE ( [Municípios aderidos], dCalendario[Ano] >= 2024 )
+		formatString: #,0
+		displayFolder: 2. TEMPO
+		lineageTag: c456cd19-cfad-4861-a532-a3a2332c80f5
+
+	/// Qlik: Date(Max({1} DataAdesao), 'DD/MM/YYYY')
+	measure 'Data da última resolução' = CALCULATE ( MAX ( fato_adesao[data_adesao] ), REMOVEFILTERS () )
+		formatString: dd/mm/yyyy
+		displayFolder: 2. TEMPO
+		lineageTag: 9d0df009-832d-46d2-aa09-9f3d86aed8b2
+
+	/// Qlik: Count({1<DataAdesao={"$(=Date(Max({1} DataAdesao)))"}>} DISTINCT CodMun)
+	measure 'Aderidos na última resolução' =
+			VAR _Ultima = [Data da última resolução]
+			RETURN
+			    CALCULATE ( [Municípios aderidos], REMOVEFILTERS (), fato_adesao[data_adesao] = _Ultima )
+		formatString: #,0
+		displayFolder: 2. TEMPO
+		lineageTag: 23318504-d8fb-45f8-a062-72174e58018a
+
+	/// Qlik: Count(DISTINCT Resolucao)
+	measure 'Nº de resoluções' = DISTINCTCOUNT ( fato_adesao[id_resolucao] )
+		formatString: #,0
+		displayFolder: 2. TEMPO
+		lineageTag: 538e5b79-e9c7-434a-aea9-3544f462b2cd
+
+	/// Qlik: Count({<Adesao={'Sim'}, Gregiao=, UFB=, Mun=>} DISTINCT CodMun)
+	///   "Campo=" vazio no Set = ignora a seleção daquele campo.
+	///   DAX: REMOVEFILTERS só nas colunas de território.
+	measure 'Municípios aderidos (Brasil)' =
+			CALCULATE (
+			    [Municípios aderidos],
+			    REMOVEFILTERS ( dim_municipio[regiao], dim_municipio[uf], dim_municipio[municipio] )
+			)
+		formatString: #,0
+		displayFolder: 3. COMPARAÇÕES E "TOTAL BRASIL"
+		lineageTag: 67f0dc1a-c6ca-47d4-abb0-b0b49463efc7
+
+	/// Participação da linha no total de aderidos do Brasil (ex.: "Nordeste = 47%")
+	/// Qlik: Count(DISTINCT CodMun) / Count(TOTAL DISTINCT CodMun)
+	///   O qualificador TOTAL do Qlik ↔ ALLSELECTED / REMOVEFILTERS no DAX.
+	measure '% do total de aderidos' = DIVIDE ( [Municípios aderidos], CALCULATE ( [Municípios aderidos], ALLSELECTED ( dim_municipio ) ) )
+		formatString: 0.0%
+		displayFolder: 3. COMPARAÇÕES E "TOTAL BRASIL"
+		lineageTag: fb9ab12c-f349-4560-a745-e098f944bbc0
+
+	/// % de adesão do Brasil, para linha de referência no gráfico por UF
+	/// Qlik: Count({1<Adesao={'Sim'}>} DISTINCT CodMun) / Count({1} DISTINCT CodMun)
+	measure '% de adesão (Brasil)' = CALCULATE ( [% de adesão], REMOVEFILTERS ( dim_municipio ) )
+		formatString: 0.0%
+		displayFolder: 3. COMPARAÇÕES E "TOTAL BRASIL"
+		lineageTag: 753078fa-20e9-4e2a-a0aa-59c713431b34
+
+	/// Diferença em pontos percentuais vs Brasil
+	measure 'Diferença vs Brasil (p.p.)' = [% de adesão] - [% de adesão (Brasil)]
+		formatString: 0.0%
+		displayFolder: 3. COMPARAÇÕES E "TOTAL BRASIL"
+		lineageTag: eb901b7c-5272-49a4-aa9b-847be38bb5c7
+
+	/// Qlik: Sum(Aggr(If(Count({<Adesao={'Sim'}>} DISTINCT CodMun) = Count(DISTINCT CodMun), 1), UFB))
+	///   Aggr ↔ iterador sobre VALUES() (SUMX / COUNTROWS(FILTER(VALUES(...)))).
+	measure 'UFs com 100% de adesão' =
+			COUNTROWS (
+			    FILTER ( VALUES ( dim_municipio[uf] ), [% de adesão] = 1 )
+			)
+		formatString: 0
+		displayFolder: 3. COMPARAÇÕES E "TOTAL BRASIL"
+		lineageTag: e507b4d8-ecf3-4ce8-a8d2-cfe870f45b39
+
+	/// Qlik: Concat(Aggr(If(Rank(Count({<Adesao={'Sim'}>} DISTINCT CodMun)/Count(DISTINCT CodMun))=1, UFB), UFB), ', ')
+	measure 'UF com maior % de adesão' =
+			VAR _Tabela = ADDCOLUMNS ( VALUES ( dim_municipio[uf] ), "@pct", [% de adesão] )
+			VAR _Max = MAXX ( _Tabela, [@pct] )
+			RETURN
+			    CONCATENATEX ( FILTER ( _Tabela, [@pct] = _Max ), dim_municipio[uf], ", ", dim_municipio[uf], ASC )
+		displayFolder: 3. COMPARAÇÕES E "TOTAL BRASIL"
+		lineageTag: f55846b7-2b59-4fad-a031-989a65393a2c
+
+	/// Qlik: Rank(Count({<Adesao={'Sim'}>} DISTINCT CodMun)/Count(DISTINCT CodMun))   (dentro de tabela por UF)
+	///   Use na matriz com linhas = dim_municipio[uf_nome]. Se usar a sigla, troque as duas colunas.
+	measure 'Ranking da UF (% adesão)' =
+			IF (
+			    ISINSCOPE ( dim_municipio[uf_nome] ),
+			    RANKX ( ALL ( dim_municipio[uf_nome] ), [% de adesão], , DESC, DENSE )
+			)
+		formatString: 0
+		displayFolder: 3. COMPARAÇÕES E "TOTAL BRASIL"
+		lineageTag: c8cf400b-b1aa-4f73-a1aa-b2b3c3e91047
+
+	/// Média simples do % de adesão entre UFs (regra "Avg" do seu catálogo)
+	/// Qlik: Avg(Aggr(Count({<Adesao={'Sim'}>} DISTINCT CodMun)/Count(DISTINCT CodMun), UFB))
+	measure 'Média do % de adesão entre UFs' = AVERAGEX ( VALUES ( dim_municipio[uf] ), [% de adesão] )
+		formatString: 0.0%
+		displayFolder: 3. COMPARAÇÕES E "TOTAL BRASIL"
+		lineageTag: 64c8a9ee-a4a3-48aa-ada0-32526e08a317
+
+	/// Qlik: Count({<Adesao={'Sim'}, Semiarido_IBGE={'Sim'}>} DISTINCT CodMun)
+	measure 'Aderidos no Semiárido' = CALCULATE ( [Municípios aderidos], dim_municipio[semiarido] = "Sim" )
+		formatString: #,0
+		displayFolder: 4. RECORTES TERRITORIAIS
+		lineageTag: a5fa675c-937d-415a-a71c-95bb963b47d5
+
+	/// Qlik: Count({<Adesao={'Sim'}, Capital={'Sim'}>} DISTINCT CodMun)
+	measure 'Capitais aderidas' = CALCULATE ( [Municípios aderidos], dim_municipio[capital] = "Sim" )
+		formatString: #,0
+		displayFolder: 4. RECORTES TERRITORIAIS
+		lineageTag: 241d2167-6e14-4287-a005-8264dcb7c8d4
+
+	/// Qlik: Count({<Adesao={'Sim'}, RM_Bi={'Sim'}>} DISTINCT CodMun)
+	measure 'Aderidos em Região Metropolitana' = CALCULATE ( [Municípios aderidos], dim_municipio[pertence_rm] = "Sim" )
+		formatString: #,0
+		displayFolder: 4. RECORTES TERRITORIAIS
+		lineageTag: 49f2fe06-d699-4704-ade0-91c70af59f5b
+
+	/// Qlik: Count({<Adesao={'Sim'}>} DISTINCT CodMun) com seleção em Amazônia Legal
+	measure 'Aderidos na Amazônia Legal' = CALCULATE ( [Municípios aderidos], dim_municipio[amazonia_legal] = "Sim" )
+		formatString: #,0
+		displayFolder: 4. RECORTES TERRITORIAIS
+		lineageTag: b62f0c41-f820-4c2d-a13a-e1cb93c517f8
+
+	/// Qlik: Count({<Adesao={'Não'}, Gregiao={'Nordeste'}>} DISTINCT CodMun)
+	///   (exemplo do "Pergunte ao painel": "Municípios não aderidos no Nordeste")
+	measure 'Não aderidos no Nordeste' = CALCULATE ( [Municípios sem adesão], dim_municipio[regiao] = "Nordeste" )
+		formatString: #,0
+		displayFolder: 4. RECORTES TERRITORIAIS
+		lineageTag: 3b85bcfa-8e17-4a14-ae15-e07f1957a827
+
+	/// Cor do ponto no mapa / formatação condicional (Formatar → Cores → fx → Valor do campo)
+	/// Qlik: If(Adesao='Sim', RGB(15,155,57), RGB(214,39,40))  em "Cores por expressão"
+	measure 'Cor da situação' =
+			SWITCH (
+			    SELECTEDVALUE ( dim_municipio[situacao] ),
+			    "Aderido", "#0F9B39",
+			    "Não aderido", "#D62728",
+			    "#BFBFBF"
+			)
+		displayFolder: 5. MAPA, CORES E TÍTULOS DINÂMICOS
+		lineageTag: 4e0ee972-6826-4e56-ae66-739a4e588ac3
+
+	/// Cor por faixa de % (mapa por UF ou barras), estilo "semáforo"
+	/// Qlik: If(pct>=0.75, ..., If(pct>=0.5, ..., If(pct>=0.25, ..., ...)))
+	measure 'Cor do % de adesão' =
+			VAR _p = [% de adesão]
+			RETURN
+			    SWITCH (
+			        TRUE (),
+			        ISBLANK ( _p ), "#BFBFBF",
+			        _p >= 0.75, "#0F9B39",
+			        _p >= 0.50, "#88CCEE",
+			        _p >= 0.25, "#F6C23E",
+			        "#CC7430"
+			    )
+		displayFolder: 5. MAPA, CORES E TÍTULOS DINÂMICOS
+		lineageTag: 9460d90a-f556-4730-a564-ffb2a137e8a7
+
+	/// Qlik: Only(Mun)  → SELECTEDVALUE com valor alternativo
+	measure 'Município selecionado' = SELECTEDVALUE ( dim_municipio[municipio], "Vários municípios" )
+		displayFolder: 5. MAPA, CORES E TÍTULOS DINÂMICOS
+		lineageTag: 2d39afbb-8b2c-43ec-a18e-eb0af5facebf
+
+	/// Qlik: If(GetSelectedCount(UFB)=0, 'Brasil', GetFieldSelections(UFB, ', ', 27))
+	measure 'Recorte selecionado' =
+			VAR _UFs = VALUES ( dim_municipio[uf] )
+			RETURN
+			    IF (
+			        NOT ISFILTERED ( dim_municipio[uf] ) && NOT ISFILTERED ( dim_municipio[regiao] ),
+			        "Brasil",
+			        CONCATENATEX ( _UFs, dim_municipio[uf], ", ", dim_municipio[uf], ASC )
+			    )
+		displayFolder: 5. MAPA, CORES E TÍTULOS DINÂMICOS
+		lineageTag: 4cb96d5d-9d29-4e5b-afa0-413569d6c56b
+
+	/// Título dinâmico do KPI (Formatar → Título → fx)
+	/// Qlik: ='Municípios aderidos – ' & If(GetSelectedCount(UFB)=0,'Brasil',GetFieldSelections(UFB))
+	measure 'Título KPI aderidos' = "Municípios aderidos ao SISAN – " & [Recorte selecionado]
+		displayFolder: 5. MAPA, CORES E TÍTULOS DINÂMICOS
+		lineageTag: 6a6f098f-7310-48d5-a93a-8f17955662da
+
+	/// Texto tipo "2.568 de 5.571 municípios (46,1%)"
+	measure 'Texto resumo' =
+			FORMAT ( [Municípios aderidos], "#,##0", "pt-BR" ) & " de "
+			    & FORMAT ( [Total de municípios], "#,##0", "pt-BR" ) & " municípios ("
+			    & FORMAT ( [% de adesão], "0.0%", "pt-BR" ) & ")"
+		displayFolder: 5. MAPA, CORES E TÍTULOS DINÂMICOS
+		lineageTag: 38bc8eb3-c43e-46b1-a946-d82ad315d35b
+
+	/// Substitui o "CurrentSelections" do Qlik num cartão de texto
+	measure 'Filtros ativos' =
+			VAR _Partes =
+			    FILTER (
+			        {
+			            ( "Região", IF ( ISFILTERED ( dim_municipio[regiao] ), CONCATENATEX ( VALUES ( dim_municipio[regiao] ), dim_municipio[regiao], ", " ) ) ),
+			            ( "UF", IF ( ISFILTERED ( dim_municipio[uf] ), CONCATENATEX ( VALUES ( dim_municipio[uf] ), dim_municipio[uf], ", " ) ) ),
+			            ( "Situação", IF ( ISFILTERED ( dim_municipio[situacao] ), CONCATENATEX ( VALUES ( dim_municipio[situacao] ), dim_municipio[situacao], ", " ) ) ),
+			            ( "Ano", IF ( ISFILTERED ( dCalendario[Ano] ), CONCATENATEX ( VALUES ( dCalendario[Ano] ), dCalendario[Ano], ", " ) ) )
+			        },
+			        NOT ISBLANK ( [Value2] )
+			    )
+			RETURN
+			    IF (
+			        ISEMPTY ( _Partes ),
+			        "Sem filtros: Brasil",
+			        CONCATENATEX ( _Partes, [Value1] & ": " & [Value2], "  |  " )
+			    )
+		displayFolder: 5. MAPA, CORES E TÍTULOS DINÂMICOS
+		lineageTag: d291879e-1e87-4b44-a5d8-fd3942c47817
+
+	/// Para a TABELA de municípios (página 3). Medidas em vez de colunas do fato:
+	/// se a tabela misturar colunas da dimensão com colunas do fato, os municípios
+	/// não aderidos somem (não têm linha no fato).
+	/// Qlik: Only(DataAdesao)   (na tabela, por município)
+	measure 'Data de adesão' = MAX ( fato_adesao[data_adesao] )
+		formatString: dd/mm/yyyy
+		displayFolder: 5. MAPA, CORES E TÍTULOS DINÂMICOS
+		lineageTag: 12254419-9d80-4a39-a4cb-173e3d81e5d7
+
+	/// Qlik: If(Len(Only(Resolucao))=0, '—', Only(Resolucao))
+	///   Devolve "—" para não aderidos: assim a linha do município não some da tabela.
+	measure 'Resolução de adesão' =
+			VAR _r = MAXX ( fato_adesao, RELATED ( dim_resolucao[resolucao] ) )
+			RETURN
+			    IF ( ISBLANK ( _r ), "—", _r )
+		displayFolder: 5. MAPA, CORES E TÍTULOS DINÂMICOS
+		lineageTag: 3a81c4ce-5d2b-489f-a1ee-529a4a46e8c2
+
+	/// Em processo / Suspensos / Próxima resolução: o painel oficial usa controle
+	/// interno da CAISAN. No portfólio, use um cartão de texto com esta medida:
+	measure 'Nota dados internos' = "Em processo, suspensos e previsão da próxima resolução: dado interno do MDS, não publicado em base aberta."
+		displayFolder: 6. TEXTO PARA KPIs QUE NÃO TÊM DADO PÚBLICO
+		lineageTag: 1a0f5837-24c8-4ad9-a6d8-e495cf97c715
+
+	column Coluna
+		dataType: string
+		isHidden
+		lineageTag: 3e743388-ece9-4411-aa04-5482b6139e16
+		summarizeBy: none
+		sourceColumn: Coluna
+
+		annotation SummarizationSetBy = Automatic
+
+	partition _Medidas = m
+		mode: import
+		source =
+				let
+				    Fonte = #table(type table [Coluna = text], {})
+				in
+				    Fonte
+
+	annotation PBI_ResultType = Table

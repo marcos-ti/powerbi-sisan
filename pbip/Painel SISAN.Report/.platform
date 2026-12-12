@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "Painel SISAN"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "a1db994c-c3ce-4108-a1b1-63575de4671a"
+  }
+}

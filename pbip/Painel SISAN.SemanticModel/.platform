@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "Painel SISAN"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "aafde953-9270-4d1d-a5f4-941744958057"
+  }
+}

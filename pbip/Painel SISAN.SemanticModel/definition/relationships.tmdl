@@ -1,0 +1,11 @@
+relationship b470e568-f23e-415a-aeae-c590b4a2043c
+	fromColumn: fato_adesao.cod_ibge
+	toColumn: dim_municipio.cod_ibge
+
+relationship 47982259-ba88-4c70-ab4e-6869e56d80e8
+	fromColumn: fato_adesao.data_adesao
+	toColumn: dCalendario.Data
+
+relationship 3c57eff3-ba4f-456c-a0b0-7ea11519c8c4
+	fromColumn: fato_adesao.id_resolucao
+	toColumn: dim_resolucao.id_resolucao

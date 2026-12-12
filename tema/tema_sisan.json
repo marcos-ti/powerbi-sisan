@@ -1,0 +1,86 @@
+{
+  "name": "SISAN - Painel de Adesões",
+  "dataColors": [
+    "#0F9B39",
+    "#D62728",
+    "#164E84",
+    "#CC7430",
+    "#F6C23E",
+    "#882255",
+    "#88CCEE",
+    "#1351B4",
+    "#28A745",
+    "#0056B3"
+  ],
+  "background": "#FFFFFF",
+  "foreground": "#164E84",
+  "tableAccent": "#882255",
+  "good": "#0F9B39",
+  "neutral": "#F6C23E",
+  "bad": "#D62728",
+  "maximum": "#0F9B39",
+  "center": "#F6C23E",
+  "minimum": "#CC7430",
+  "null": "#BFBFBF",
+  "textClasses": {
+    "callout": { "fontSize": 28, "fontFace": "Segoe UI Semibold", "color": "#1351B4" },
+    "title": { "fontSize": 13, "fontFace": "Segoe UI Semibold", "color": "#164E84" },
+    "header": { "fontSize": 12, "fontFace": "Segoe UI Semibold", "color": "#FFFFFF" },
+    "label": { "fontSize": 10, "fontFace": "Segoe UI", "color": "#333333" }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [{ "show": true, "color": { "solid": { "color": "#FFFFFF" } }, "transparency": 0 }],
+        "border": [{ "show": false }],
+        "dropShadow": [{ "show": true, "preset": "BottomRight", "transparency": 85 }],
+        "title": [{ "show": true, "fontColor": { "solid": { "color": "#164E84" } }, "fontSize": 13, "bold": true }]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [{ "color": { "solid": { "color": "#F8F9FA" } }, "transparency": 0 }],
+        "outspace": [{ "color": { "solid": { "color": "#F8F9FA" } } }]
+      }
+    },
+    "card": {
+      "*": {
+        "labels": [{ "color": { "solid": { "color": "#1351B4" } }, "fontSize": 30 }],
+        "categoryLabels": [{ "show": true, "color": { "solid": { "color": "#164E84" } }, "fontSize": 11 }]
+      }
+    },
+    "tableEx": {
+      "*": {
+        "columnHeaders": [{ "fontColor": { "solid": { "color": "#FFFFFF" } }, "backColor": { "solid": { "color": "#882255" } }, "bold": true }],
+        "values": [{
+          "fontColorPrimary": { "solid": { "color": "#1351B4" } },
+          "backColorPrimary": { "solid": { "color": "#FFFFFF" } },
+          "fontColorSecondary": { "solid": { "color": "#1351B4" } },
+          "backColorSecondary": { "solid": { "color": "#F9F9F9" } }
+        }],
+        "total": [{ "fontColor": { "solid": { "color": "#000000" } }, "backColor": { "solid": { "color": "#88CCEE" } }, "bold": true }],
+        "grid": [{ "outlineColor": { "solid": { "color": "#F6C23E" } }, "rowPadding": 4 }]
+      }
+    },
+    "pivotTable": {
+      "*": {
+        "columnHeaders": [{ "fontColor": { "solid": { "color": "#FFFFFF" } }, "backColor": { "solid": { "color": "#882255" } }, "bold": true }],
+        "rowHeaders": [{ "fontColor": { "solid": { "color": "#164E84" } } }],
+        "values": [{
+          "fontColorPrimary": { "solid": { "color": "#1351B4" } },
+          "backColorPrimary": { "solid": { "color": "#FFFFFF" } },
+          "fontColorSecondary": { "solid": { "color": "#1351B4" } },
+          "backColorSecondary": { "solid": { "color": "#F9F9F9" } }
+        }],
+        "total": [{ "fontColor": { "solid": { "color": "#000000" } }, "backColor": { "solid": { "color": "#88CCEE" } }, "bold": true }],
+        "grid": [{ "outlineColor": { "solid": { "color": "#F6C23E" } }, "rowPadding": 4 }]
+      }
+    },
+    "slicer": {
+      "*": {
+        "header": [{ "fontColor": { "solid": { "color": "#164E84" } }, "bold": true }],
+        "items": [{ "fontColor": { "solid": { "color": "#333333" } } }]
+      }
+    }
+  }
+}

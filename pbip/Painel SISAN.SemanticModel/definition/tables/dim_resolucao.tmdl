@@ -1,0 +1,66 @@
+table dim_resolucao
+	lineageTag: ac2f3456-b8f4-432b-a141-21c7335d3547
+
+	column id_resolucao
+		dataType: string
+		isHidden
+		lineageTag: 70250b43-915e-4a94-a765-927c33ac7eb9
+		summarizeBy: none
+		sourceColumn: id_resolucao
+
+		annotation SummarizationSetBy = Automatic
+
+	column resolucao
+		dataType: string
+		lineageTag: fc395a0b-7d13-410a-af3e-047e62a581d3
+		summarizeBy: none
+		sourceColumn: resolucao
+		sortByColumn: ordem
+
+		annotation SummarizationSetBy = Automatic
+
+	column resolucao_num
+		dataType: int64
+		lineageTag: 1516f5e8-70f6-41be-ae80-63dca1db837d
+		summarizeBy: none
+		sourceColumn: resolucao_num
+
+		annotation SummarizationSetBy = Automatic
+
+	column data_resolucao
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		lineageTag: 143eb3ab-248f-4490-a662-a393a134c6f5
+		summarizeBy: none
+		sourceColumn: data_resolucao
+
+		annotation SummarizationSetBy = Automatic
+
+	column ano
+		dataType: int64
+		lineageTag: 75429ba9-0970-4061-aee5-f7fbea375158
+		summarizeBy: none
+		sourceColumn: ano
+
+		annotation SummarizationSetBy = Automatic
+
+	column ordem
+		dataType: int64
+		isHidden
+		lineageTag: 27515341-cb5d-422a-a03e-1e15776e68a3
+		summarizeBy: none
+		sourceColumn: ordem
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_resolucao = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents(PastaDados & "dim_resolucao.csv"), [Delimiter = ";", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Cabecalhos = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
+				    Tipos = Table.TransformColumnTypes(Cabecalhos, {{"id_resolucao", type text}, {"resolucao", type text}, {"resolucao_num", Int64.Type}, {"data_resolucao", type date}, {"ano", Int64.Type}, {"ordem", Int64.Type}}, "en-US")
+				in
+				    Tipos
+
+	annotation PBI_ResultType = Table

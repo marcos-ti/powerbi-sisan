@@ -1,0 +1,5 @@
+/// Pasta com os CSVs tratados (com a barra \ no final). Troque em Transformar dados → Gerenciar parâmetros.
+expression PastaDados = "E:\CURSOS\painel-sisan-powerbi\dados\" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: f01d4f90-6da9-4d50-a036-9bcf64959234
+
+	annotation PBI_ResultType = Text

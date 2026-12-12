@@ -1,0 +1,60 @@
+table fato_adesao
+	lineageTag: e4d4e1e7-8aea-4ed0-a51e-66a1b587650e
+
+	column cod_ibge
+		dataType: string
+		isHidden
+		lineageTag: d29d188b-7009-41cd-abba-59ab2437f344
+		summarizeBy: none
+		sourceColumn: cod_ibge
+
+		annotation SummarizationSetBy = Automatic
+
+	column data_adesao
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		lineageTag: 2f119d0b-b592-4432-a068-b0c5071cb48b
+		summarizeBy: none
+		sourceColumn: data_adesao
+
+		annotation SummarizationSetBy = Automatic
+
+	column ano_adesao
+		dataType: int64
+		isHidden
+		lineageTag: bbd6b4e7-e30a-4048-af34-c831731c2daa
+		summarizeBy: none
+		sourceColumn: ano_adesao
+
+		annotation SummarizationSetBy = Automatic
+
+	column resolucao_num
+		dataType: int64
+		isHidden
+		lineageTag: 61ad1ba4-814a-45bc-a8cd-5a56d2d45959
+		summarizeBy: none
+		sourceColumn: resolucao_num
+
+		annotation SummarizationSetBy = Automatic
+
+	column id_resolucao
+		dataType: string
+		isHidden
+		lineageTag: 72a6a220-64a9-41d7-a164-35525ddeb0d5
+		summarizeBy: none
+		sourceColumn: id_resolucao
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fato_adesao = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents(PastaDados & "fato_adesao.csv"), [Delimiter = ";", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Cabecalhos = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
+				    Tipos = Table.TransformColumnTypes(Cabecalhos, {{"cod_ibge", type text}, {"data_adesao", type date}, {"ano_adesao", Int64.Type}, {"resolucao_num", Int64.Type}, {"id_resolucao", type text}, {"resolucao", type text}}, "en-US"),
+				    SemRotulo = Table.RemoveColumns(Tipos, {"resolucao"})
+				in
+				    SemRotulo
+
+	annotation PBI_ResultType = Table

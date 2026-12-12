@@ -1,0 +1,76 @@
+table dCalendario
+	dataCategory: Time
+	lineageTag: 564aa6a3-85a8-4eb8-aae6-19732194d6b1
+
+	column Data
+		dataType: dateTime
+		isKey
+		formatString: dd/mm/yyyy
+		lineageTag: 4269e559-52d5-47bf-ac6a-ccf4654a9b3e
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Data]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Ano
+		dataType: int64
+		lineageTag: a141256e-eb57-4b44-a386-e879ab6b2775
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Ano]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Mes
+		dataType: int64
+		isHidden
+		lineageTag: ae717d88-7b25-4dae-a6a3-971854ae48fc
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Mes]
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Mes Nome'
+		dataType: string
+		lineageTag: 3fad5c8f-d25c-4d79-a625-66be43f1b031
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Mes Nome]
+		sortByColumn: Mes
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Ano-Mes'
+		dataType: string
+		lineageTag: 4a987cfe-34c5-4482-aa2f-cf130468c00f
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Ano-Mes]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Trimestre
+		dataType: string
+		lineageTag: e0d197a5-2fa1-4921-ae4d-6b9262ed6956
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Trimestre]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dCalendario = calculated
+		mode: import
+		source =
+				VAR _Inicio = DATE ( YEAR ( MIN ( fato_adesao[data_adesao] ) ), 1, 1 )
+				VAR _Fim    = DATE ( YEAR ( MAX ( fato_adesao[data_adesao] ) ), 12, 31 )
+				RETURN
+				    ADDCOLUMNS (
+				        SELECTCOLUMNS ( CALENDAR ( _Inicio, _Fim ), "Data", [Date] ),
+				        "Ano", YEAR ( [Data] ),
+				        "Mes", MONTH ( [Data] ),
+				        "Mes Nome", FORMAT ( [Data], "mmm", "pt-BR" ),
+				        "Ano-Mes", FORMAT ( [Data], "yyyy-mm" ),
+				        "Trimestre", "T" & QUARTER ( [Data] )
+				    )

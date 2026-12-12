@@ -1,0 +1,182 @@
+table dim_municipio
+	lineageTag: 324d9da5-54e2-4a16-aab7-225dc307b787
+
+	column cod_ibge
+		dataType: string
+		lineageTag: 02300e6e-d6ae-4f2b-a192-2d3c813feb25
+		summarizeBy: none
+		sourceColumn: cod_ibge
+
+		annotation SummarizationSetBy = Automatic
+
+	column municipio
+		dataType: string
+		dataCategory: City
+		lineageTag: fc32b74b-5af8-47d5-a5fe-3fdf27ff900b
+		summarizeBy: none
+		sourceColumn: municipio
+
+		annotation SummarizationSetBy = Automatic
+
+	column uf
+		dataType: string
+		lineageTag: 3b986508-fc0b-4cec-aaea-c10e795ddff8
+		summarizeBy: none
+		sourceColumn: uf
+
+		annotation SummarizationSetBy = Automatic
+
+	column uf_nome
+		dataType: string
+		dataCategory: StateOrProvince
+		lineageTag: 07c503cd-c2de-4053-a361-4149306789b5
+		summarizeBy: none
+		sourceColumn: uf_nome
+
+		annotation SummarizationSetBy = Automatic
+
+	column cod_uf
+		dataType: int64
+		isHidden
+		lineageTag: 9c108450-1cae-458b-ab47-88d087796381
+		summarizeBy: none
+		sourceColumn: cod_uf
+
+		annotation SummarizationSetBy = Automatic
+
+	column regiao
+		dataType: string
+		lineageTag: e9052eb6-c9a7-44b1-a333-894440ab4cdb
+		summarizeBy: none
+		sourceColumn: regiao
+		sortByColumn: regiao_ordem
+
+		annotation SummarizationSetBy = Automatic
+
+	column regiao_ordem
+		dataType: int64
+		isHidden
+		lineageTag: ba015c30-a1fc-4623-a3c7-13c2b076e007
+		summarizeBy: none
+		sourceColumn: regiao_ordem
+
+		annotation SummarizationSetBy = Automatic
+
+	column populacao_2022
+		dataType: int64
+		formatString: #,0
+		lineageTag: e95ed1f4-ba5c-4178-a44f-ed3276826e3c
+		summarizeBy: none
+		sourceColumn: populacao_2022
+
+		annotation SummarizationSetBy = Automatic
+
+	column faixa_porte
+		dataType: string
+		lineageTag: f95c6578-202c-4230-ae43-78de07bd4f9d
+		summarizeBy: none
+		sourceColumn: faixa_porte
+		sortByColumn: faixa_porte_ordem
+
+		annotation SummarizationSetBy = Automatic
+
+	column faixa_porte_ordem
+		dataType: int64
+		isHidden
+		lineageTag: 98b77ba2-cfcf-4585-adc4-90a9914ef044
+		summarizeBy: none
+		sourceColumn: faixa_porte_ordem
+
+		annotation SummarizationSetBy = Automatic
+
+	column capital
+		dataType: string
+		lineageTag: d3f2da9d-6d8e-4006-aedf-dd990ad7dc70
+		summarizeBy: none
+		sourceColumn: capital
+
+		annotation SummarizationSetBy = Automatic
+
+	column semiarido
+		dataType: string
+		lineageTag: 17e72da3-a238-49a6-a92f-c1e48ff04f79
+		summarizeBy: none
+		sourceColumn: semiarido
+
+		annotation SummarizationSetBy = Automatic
+
+	column amazonia_legal
+		dataType: string
+		lineageTag: c1c5b852-1a48-428a-a4d0-b614c7c2a1a7
+		summarizeBy: none
+		sourceColumn: amazonia_legal
+
+		annotation SummarizationSetBy = Automatic
+
+	column regiao_metropolitana
+		dataType: string
+		lineageTag: 80958e68-8a95-455d-a9ec-3ea56f83dc29
+		summarizeBy: none
+		sourceColumn: regiao_metropolitana
+
+		annotation SummarizationSetBy = Automatic
+
+	column pertence_rm
+		dataType: string
+		lineageTag: 807c7511-4e4b-4de4-aacc-43007483bdfe
+		summarizeBy: none
+		sourceColumn: pertence_rm
+
+		annotation SummarizationSetBy = Automatic
+
+	column local_mapa
+		dataType: string
+		dataCategory: Place
+		lineageTag: 914f70e8-2084-439d-a4e7-fdc666955836
+		summarizeBy: none
+		sourceColumn: local_mapa
+
+		annotation SummarizationSetBy = Automatic
+
+	column latitude
+		dataType: double
+		dataCategory: Latitude
+		lineageTag: a76b609d-77d4-4263-af72-1f61555af309
+		summarizeBy: none
+		sourceColumn: latitude
+
+		annotation SummarizationSetBy = Automatic
+
+	column longitude
+		dataType: double
+		dataCategory: Longitude
+		lineageTag: 3bcf2254-ed3e-41a4-a5b9-aa09b892a580
+		summarizeBy: none
+		sourceColumn: longitude
+
+		annotation SummarizationSetBy = Automatic
+
+	column situacao
+		dataType: string
+		lineageTag: 88dafa1d-d003-434d-a112-95d863d8aee5
+		summarizeBy: none
+		sourceColumn: situacao
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_municipio = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents(PastaDados & "dim_municipio.csv"), [Delimiter = ";", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Cabecalhos = Table.PromoteHeaders(Fonte, [PromoteAllScalars = true]),
+				    Tipos = Table.TransformColumnTypes(Cabecalhos, {{"cod_ibge", type text}, {"municipio", type text}, {"uf", type text}, {"uf_nome", type text}, {"cod_uf", Int64.Type}, {"regiao", type text}, {"regiao_ordem", Int64.Type}, {"populacao_2022", Int64.Type}, {"faixa_porte", type text}, {"faixa_porte_ordem", Int64.Type}, {"capital", type text}, {"semiarido", type text}, {"amazonia_legal", type text}, {"regiao_metropolitana", type text}, {"pertence_rm", type text}, {"local_mapa", type text}, {"latitude", type number}, {"longitude", type number}}, "en-US"),
+				    // Mesclagem com o fato = ApplyMap do Qlik: quem tem linha no fato é "Aderido"
+				    Mescla = Table.NestedJoin(Tipos, {"cod_ibge"}, fato_adesao, {"cod_ibge"}, "adesao", JoinKind.LeftOuter),
+				    Expandida = Table.ExpandTableColumn(Mescla, "adesao", {"data_adesao"}, {"data_adesao_ref"}),
+				    Situacao = Table.AddColumn(Expandida, "situacao", each if [data_adesao_ref] = null then "Não aderido" else "Aderido", type text),
+				    Final = Table.RemoveColumns(Situacao, {"data_adesao_ref"})
+				in
+				    Final
+
+	annotation PBI_ResultType = Table

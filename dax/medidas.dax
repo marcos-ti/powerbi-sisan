@@ -1,0 +1,328 @@
+// =============================================================================
+// Medidas DAX: Painel de Adesões ao SISAN (Power BI)
+// Onde criar: tabela vazia "_Medidas" (Página Inicial → Inserir dados → OK com
+// a coluna padrão; depois apague a coluna "Coluna1").
+// Cada medida mostra antes, em comentário, o equivalente em Qlik (Set Analysis).
+// As expressões Qlik foram reconstruídas com os nomes de campo do seu app
+// (Adesao, CodMun, Habitantes, UFB, Gregiao, Ano, Resolucao); confira no .qvf.
+// =============================================================================
+
+
+// -----------------------------------------------------------------------------
+// TABELA CALCULADA: dCalendario  (Modelagem → Nova tabela)
+// Depois: Ferramentas de tabela → Marcar como tabela de datas → coluna Data.
+// Qlik: script com MinDate/MaxDate + AutoGenerate (o "Master Calendar").
+// -----------------------------------------------------------------------------
+dCalendario =
+VAR _Inicio = DATE ( YEAR ( MIN ( fato_adesao[data_adesao] ) ), 1, 1 )
+VAR _Fim    = DATE ( YEAR ( MAX ( fato_adesao[data_adesao] ) ), 12, 31 )
+RETURN
+    ADDCOLUMNS (
+        SELECTCOLUMNS ( CALENDAR ( _Inicio, _Fim ), "Data", [Date] ),
+        "Ano", YEAR ( [Data] ),
+        "Mes", MONTH ( [Data] ),
+        "Mes Nome", FORMAT ( [Data], "mmm", "pt-BR" ),
+        "Ano-Mes", FORMAT ( [Data], "yyyy-mm" ),
+        "Trimestre", "T" & QUARTER ( [Data] )
+    )
+// Em "Mes Nome", use "Classificar por coluna" = Mes.
+
+
+// =============================================================================
+// 1. CONTAGENS BÁSICAS (KPIs da página Monitoramento)
+// =============================================================================
+
+// Qlik: Count({1} DISTINCT CodMun)
+//   {1} = ignora todas as seleções. No DAX: REMOVEFILTERS() / ALL().
+//   Aqui NÃO uso REMOVEFILTERS porque quero que o cartão responda a UF/Região.
+//   Se quiser o "Brasil fixo", veja [Total de municípios (Brasil)].
+Total de municípios =
+COUNTROWS ( dim_municipio )
+
+// Qlik: Count({1} DISTINCT CodMun)  → literalmente ignora tudo
+Total de municípios (Brasil) =
+CALCULATE ( COUNTROWS ( dim_municipio ), REMOVEFILTERS () )
+
+// Qlik: Count({<Adesao={'Sim'}>} DISTINCT CodMun)
+//   No DAX não precisamos do filtro: o fato SÓ tem aderidos. Contar linhas do
+//   fato já é o "Adesao = Sim". O filtro de data (dCalendario) e os filtros
+//   de município chegam pelos relacionamentos.
+Municípios aderidos =
+DISTINCTCOUNT ( fato_adesao[cod_ibge] )
+
+// Versão "Set Analysis explícito" (didática). Dá o mesmo número SEM filtro de
+// ano. Repare: esta NÃO responde ao calendário, porque usa a coluna da dimensão.
+// Qlik: Count({<Adesao={'Sim'}>} DISTINCT CodMun)
+Municípios aderidos (via dimensão) =
+CALCULATE (
+    COUNTROWS ( dim_municipio ),
+    dim_municipio[situacao] = "Aderido"
+)
+// Atenção, igual ao Qlik: o filtro do CALCULATE SUBSTITUI a seleção do usuário
+// na coluna situacao, como {<Adesao={'Sim'}>} substitui a seleção em Adesao.
+// Se o usuário selecionar "Não aderido", esta medida continua mostrando 2.568.
+// Para INTERSECTAR (como {<Adesao*={'Sim'}>} no Qlik), use KEEPFILTERS:
+Municípios aderidos (respeita seleção) =
+CALCULATE (
+    COUNTROWS ( dim_municipio ),
+    KEEPFILTERS ( dim_municipio[situacao] = "Aderido" )
+)
+
+// Qlik: Count({<Adesao={'Não'}>} DISTINCT CodMun)
+//   ou  Count({1} DISTINCT CodMun) - Count({<Adesao={'Sim'}>} DISTINCT CodMun)
+Municípios sem adesão =
+[Total de municípios] - [Municípios aderidos]
+
+// Qlik: Num(Count({<Adesao={'Sim'}>} DISTINCT CodMun) / Count(DISTINCT CodMun), '#.##0,0%')
+% de adesão =
+DIVIDE ( [Municípios aderidos], [Total de municípios] )
+
+// Qlik: Sum({<Adesao={'Sim'}>} Habitantes)
+//   SUMX percorre o fato e busca a população na dimensão (RELATED = "lookup"
+//   pelo relacionamento; no Qlik a associação já faz isso sozinha).
+População em municípios aderidos =
+SUMX ( fato_adesao, RELATED ( dim_municipio[populacao_2022] ) )
+
+// Qlik: Sum(Habitantes)
+População total =
+SUM ( dim_municipio[populacao_2022] )
+
+// Qlik: Sum({<Adesao={'Sim'}>} Habitantes) / Sum(Habitantes)
+% da população em municípios aderidos =
+DIVIDE ( [População em municípios aderidos], [População total] )
+
+// Qlik: Sum({<Adesao={'Não'}>} Habitantes)
+População em municípios sem adesão =
+[População total] - [População em municípios aderidos]
+
+
+// =============================================================================
+// 2. TEMPO (gráfico "Evolução das adesões")
+// =============================================================================
+
+// Qlik (gráfico de barras com dimensão Ano): Count(DISTINCT CodMun)
+//   No Power BI é a própria [Municípios aderidos] com eixo dCalendario[Ano].
+Adesões no período =
+[Municípios aderidos]
+
+// Qlik: RangeSum(Above(Count(DISTINCT CodMun), 0, RowNo()))
+//   ou a opção "Modificador: Acumulação" da medida no gráfico.
+//   DAX: tira o filtro de data e refaz "até a última data do contexto".
+Aderidos (acumulado) =
+VAR _UltimaData = MAX ( dCalendario[Data] )
+RETURN
+    CALCULATE (
+        [Municípios aderidos],
+        REMOVEFILTERS ( dCalendario ),
+        dCalendario[Data] <= _UltimaData
+    )
+
+// Qlik: Count({<Ano={"$(=Max(Ano)-1)"}>} DISTINCT CodMun)
+//   Set Analysis com expansão de dólar ↔ função de inteligência de tempo.
+Adesões no ano anterior =
+CALCULATE ( [Municípios aderidos], SAMEPERIODLASTYEAR ( dCalendario[Data] ) )
+
+// Qlik: (Count({<Ano={$(=Max(Ano))}>} ...) - Count({<Ano={$(=Max(Ano)-1)}>} ...)) / Count({<Ano={$(=Max(Ano)-1)}>} ...)
+Variação vs ano anterior % =
+DIVIDE ( [Adesões no período] - [Adesões no ano anterior], [Adesões no ano anterior] )
+
+// Qlik: Count({<Ano={"<=2023"}>} DISTINCT CodMun)   → busca numérica no Set
+Aderidos até 2023 =
+CALCULATE ( [Municípios aderidos], dCalendario[Ano] <= 2023 )
+
+// Qlik: Count({<Ano={">=2024"}>} DISTINCT CodMun)
+Aderidos de 2024 em diante =
+CALCULATE ( [Municípios aderidos], dCalendario[Ano] >= 2024 )
+
+// Qlik: Date(Max({1} DataAdesao), 'DD/MM/YYYY')
+Data da última resolução =
+CALCULATE ( MAX ( fato_adesao[data_adesao] ), REMOVEFILTERS () )
+
+// Qlik: Count({1<DataAdesao={"$(=Date(Max({1} DataAdesao)))"}>} DISTINCT CodMun)
+Aderidos na última resolução =
+VAR _Ultima = [Data da última resolução]
+RETURN
+    CALCULATE ( [Municípios aderidos], REMOVEFILTERS (), fato_adesao[data_adesao] = _Ultima )
+
+// Qlik: Count(DISTINCT Resolucao)
+Nº de resoluções =
+DISTINCTCOUNT ( fato_adesao[id_resolucao] )
+
+
+// =============================================================================
+// 3. COMPARAÇÕES E "TOTAL BRASIL" (página Perfil)
+// =============================================================================
+
+// Qlik: Count({<Adesao={'Sim'}, Gregiao=, UFB=, Mun=>} DISTINCT CodMun)
+//   "Campo=" vazio no Set = ignora a seleção daquele campo.
+//   DAX: REMOVEFILTERS só nas colunas de território.
+Municípios aderidos (Brasil) =
+CALCULATE (
+    [Municípios aderidos],
+    REMOVEFILTERS ( dim_municipio[regiao], dim_municipio[uf], dim_municipio[municipio] )
+)
+
+// Participação da linha no total de aderidos do Brasil (ex.: "Nordeste = 47%")
+// Qlik: Count(DISTINCT CodMun) / Count(TOTAL DISTINCT CodMun)
+//   O qualificador TOTAL do Qlik ↔ ALLSELECTED / REMOVEFILTERS no DAX.
+% do total de aderidos =
+DIVIDE ( [Municípios aderidos], CALCULATE ( [Municípios aderidos], ALLSELECTED ( dim_municipio ) ) )
+
+// % de adesão do Brasil, para linha de referência no gráfico por UF
+// Qlik: Count({1<Adesao={'Sim'}>} DISTINCT CodMun) / Count({1} DISTINCT CodMun)
+% de adesão (Brasil) =
+CALCULATE ( [% de adesão], REMOVEFILTERS ( dim_municipio ) )
+
+// Diferença em pontos percentuais vs Brasil
+Diferença vs Brasil (p.p.) =
+[% de adesão] - [% de adesão (Brasil)]
+
+// Qlik: Sum(Aggr(If(Count({<Adesao={'Sim'}>} DISTINCT CodMun) = Count(DISTINCT CodMun), 1), UFB))
+//   Aggr ↔ iterador sobre VALUES() (SUMX / COUNTROWS(FILTER(VALUES(...)))).
+UFs com 100% de adesão =
+COUNTROWS (
+    FILTER ( VALUES ( dim_municipio[uf] ), [% de adesão] = 1 )
+)
+
+// Qlik: Concat(Aggr(If(Rank(Count({<Adesao={'Sim'}>} DISTINCT CodMun)/Count(DISTINCT CodMun))=1, UFB), UFB), ', ')
+UF com maior % de adesão =
+VAR _Tabela = ADDCOLUMNS ( VALUES ( dim_municipio[uf] ), "@pct", [% de adesão] )
+VAR _Max = MAXX ( _Tabela, [@pct] )
+RETURN
+    CONCATENATEX ( FILTER ( _Tabela, [@pct] = _Max ), dim_municipio[uf], ", ", dim_municipio[uf], ASC )
+
+// Qlik: Rank(Count({<Adesao={'Sim'}>} DISTINCT CodMun)/Count(DISTINCT CodMun))   (dentro de tabela por UF)
+//   Use na matriz com linhas = dim_municipio[uf_nome]. Se usar a sigla, troque as duas colunas.
+Ranking da UF (% adesão) =
+IF (
+    ISINSCOPE ( dim_municipio[uf_nome] ),
+    RANKX ( ALL ( dim_municipio[uf_nome] ), [% de adesão], , DESC, DENSE )
+)
+
+// Média simples do % de adesão entre UFs (regra "Avg" do seu catálogo)
+// Qlik: Avg(Aggr(Count({<Adesao={'Sim'}>} DISTINCT CodMun)/Count(DISTINCT CodMun), UFB))
+Média do % de adesão entre UFs =
+AVERAGEX ( VALUES ( dim_municipio[uf] ), [% de adesão] )
+
+
+// =============================================================================
+// 4. RECORTES TERRITORIAIS (filtros do mapa viram medidas prontas)
+// =============================================================================
+
+// Qlik: Count({<Adesao={'Sim'}, Semiarido_IBGE={'Sim'}>} DISTINCT CodMun)
+Aderidos no Semiárido =
+CALCULATE ( [Municípios aderidos], dim_municipio[semiarido] = "Sim" )
+
+// Qlik: Count({<Adesao={'Sim'}, Capital={'Sim'}>} DISTINCT CodMun)
+Capitais aderidas =
+CALCULATE ( [Municípios aderidos], dim_municipio[capital] = "Sim" )
+
+// Qlik: Count({<Adesao={'Sim'}, RM_Bi={'Sim'}>} DISTINCT CodMun)
+Aderidos em Região Metropolitana =
+CALCULATE ( [Municípios aderidos], dim_municipio[pertence_rm] = "Sim" )
+
+// Qlik: Count({<Adesao={'Sim'}>} DISTINCT CodMun) com seleção em Amazônia Legal
+Aderidos na Amazônia Legal =
+CALCULATE ( [Municípios aderidos], dim_municipio[amazonia_legal] = "Sim" )
+
+// Qlik: Count({<Adesao={'Não'}, Gregiao={'Nordeste'}>} DISTINCT CodMun)
+//   (exemplo do "Pergunte ao painel": "Municípios não aderidos no Nordeste")
+Não aderidos no Nordeste =
+CALCULATE ( [Municípios sem adesão], dim_municipio[regiao] = "Nordeste" )
+
+
+// =============================================================================
+// 5. MAPA, CORES E TÍTULOS DINÂMICOS
+// =============================================================================
+
+// Cor do ponto no mapa / formatação condicional (Formatar → Cores → fx → Valor do campo)
+// Qlik: If(Adesao='Sim', RGB(15,155,57), RGB(214,39,40))  em "Cores por expressão"
+Cor da situação =
+SWITCH (
+    SELECTEDVALUE ( dim_municipio[situacao] ),
+    "Aderido", "#0F9B39",
+    "Não aderido", "#D62728",
+    "#BFBFBF"
+)
+
+// Cor por faixa de % (mapa por UF ou barras), estilo "semáforo"
+// Qlik: If(pct>=0.75, ..., If(pct>=0.5, ..., If(pct>=0.25, ..., ...)))
+Cor do % de adesão =
+VAR _p = [% de adesão]
+RETURN
+    SWITCH (
+        TRUE (),
+        ISBLANK ( _p ), "#BFBFBF",
+        _p >= 0.75, "#0F9B39",
+        _p >= 0.50, "#88CCEE",
+        _p >= 0.25, "#F6C23E",
+        "#CC7430"
+    )
+
+// Qlik: Only(Mun)  → SELECTEDVALUE com valor alternativo
+Município selecionado =
+SELECTEDVALUE ( dim_municipio[municipio], "Vários municípios" )
+
+// Qlik: If(GetSelectedCount(UFB)=0, 'Brasil', GetFieldSelections(UFB, ', ', 27))
+Recorte selecionado =
+VAR _UFs = VALUES ( dim_municipio[uf] )
+RETURN
+    IF (
+        NOT ISFILTERED ( dim_municipio[uf] ) && NOT ISFILTERED ( dim_municipio[regiao] ),
+        "Brasil",
+        CONCATENATEX ( _UFs, dim_municipio[uf], ", ", dim_municipio[uf], ASC )
+    )
+
+// Título dinâmico do KPI (Formatar → Título → fx)
+// Qlik: ='Municípios aderidos – ' & If(GetSelectedCount(UFB)=0,'Brasil',GetFieldSelections(UFB))
+Título KPI aderidos =
+"Municípios aderidos ao SISAN – " & [Recorte selecionado]
+
+// Texto tipo "2.568 de 5.571 municípios (46,1%)"
+Texto resumo =
+FORMAT ( [Municípios aderidos], "#,##0", "pt-BR" ) & " de "
+    & FORMAT ( [Total de municípios], "#,##0", "pt-BR" ) & " municípios ("
+    & FORMAT ( [% de adesão], "0.0%", "pt-BR" ) & ")"
+
+// Substitui o "CurrentSelections" do Qlik num cartão de texto
+Filtros ativos =
+VAR _Partes =
+    FILTER (
+        {
+            ( "Região", IF ( ISFILTERED ( dim_municipio[regiao] ), CONCATENATEX ( VALUES ( dim_municipio[regiao] ), dim_municipio[regiao], ", " ) ) ),
+            ( "UF", IF ( ISFILTERED ( dim_municipio[uf] ), CONCATENATEX ( VALUES ( dim_municipio[uf] ), dim_municipio[uf], ", " ) ) ),
+            ( "Situação", IF ( ISFILTERED ( dim_municipio[situacao] ), CONCATENATEX ( VALUES ( dim_municipio[situacao] ), dim_municipio[situacao], ", " ) ) ),
+            ( "Ano", IF ( ISFILTERED ( dCalendario[Ano] ), CONCATENATEX ( VALUES ( dCalendario[Ano] ), dCalendario[Ano], ", " ) ) )
+        },
+        NOT ISBLANK ( [Value2] )
+    )
+RETURN
+    IF (
+        ISEMPTY ( _Partes ),
+        "Sem filtros: Brasil",
+        CONCATENATEX ( _Partes, [Value1] & ": " & [Value2], "  |  " )
+    )
+
+
+// Para a TABELA de municípios (página 3). Medidas em vez de colunas do fato:
+// se a tabela misturar colunas da dimensão com colunas do fato, os municípios
+// não aderidos somem (não têm linha no fato).
+// Qlik: Only(DataAdesao)   (na tabela, por município)
+Data de adesão =
+MAX ( fato_adesao[data_adesao] )
+
+// Qlik: If(Len(Only(Resolucao))=0, '—', Only(Resolucao))
+//   Devolve "—" para não aderidos: assim a linha do município não some da tabela.
+Resolução de adesão =
+VAR _r = MAXX ( fato_adesao, RELATED ( dim_resolucao[resolucao] ) )
+RETURN
+    IF ( ISBLANK ( _r ), "—", _r )
+
+
+// =============================================================================
+// 6. TEXTO PARA KPIs QUE NÃO TÊM DADO PÚBLICO
+// =============================================================================
+// Em processo / Suspensos / Próxima resolução: o painel oficial usa controle
+// interno da CAISAN. No portfólio, use um cartão de texto com esta medida:
+Nota dados internos =
+"Em processo, suspensos e previsão da próxima resolução: dado interno do MDS, não publicado em base aberta."

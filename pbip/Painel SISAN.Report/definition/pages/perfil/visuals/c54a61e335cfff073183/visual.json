@@ -1,0 +1,204 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
+  "name": "c54a61e335cfff073183",
+  "position": {
+    "x": 852,
+    "y": 402,
+    "z": 11000,
+    "height": 150,
+    "width": 412,
+    "tabOrder": 11000
+  },
+  "visual": {
+    "visualType": "pivotTable",
+    "query": {
+      "queryState": {
+        "Rows": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_municipio"
+                    }
+                  },
+                  "Property": "pertence_rm"
+                }
+              },
+              "queryRef": "dim_municipio.pertence_rm",
+              "nativeQueryRef": "pertence_rm",
+              "displayName": "Pertence a RM?"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_municipio"
+                    }
+                  },
+                  "Property": "regiao_metropolitana"
+                }
+              },
+              "queryRef": "dim_municipio.regiao_metropolitana",
+              "nativeQueryRef": "regiao_metropolitana",
+              "displayName": "Região Metropolitana"
+            }
+          ]
+        },
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Medidas"
+                    }
+                  },
+                  "Property": "Municípios aderidos"
+                }
+              },
+              "queryRef": "_Medidas.Municípios aderidos",
+              "nativeQueryRef": "Municípios aderidos",
+              "displayName": "Com adesão"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Medidas"
+                    }
+                  },
+                  "Property": "Municípios sem adesão"
+                }
+              },
+              "queryRef": "_Medidas.Municípios sem adesão",
+              "nativeQueryRef": "Municípios sem adesão",
+              "displayName": "Sem adesão"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Medidas"
+                    }
+                  },
+                  "Property": "Total de municípios"
+                }
+              },
+              "queryRef": "_Medidas.Total de municípios",
+              "nativeQueryRef": "Total de municípios",
+              "displayName": "Total"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Medidas"
+                    }
+                  },
+                  "Property": "% de adesão"
+                }
+              },
+              "queryRef": "_Medidas.% de adesão",
+              "nativeQueryRef": "% de adesão",
+              "displayName": "% aderidos"
+            }
+          ]
+        }
+      }
+    },
+    "objects": {
+      "columnHeaders": [
+        {
+          "properties": {
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "backColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#882255'"
+                    }
+                  }
+                }
+              }
+            },
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "total": [
+        {
+          "properties": {
+            "backColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#88CCEE'"
+                    }
+                  }
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#000000'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Com e sem adesão segundo Região Metropolitana'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
