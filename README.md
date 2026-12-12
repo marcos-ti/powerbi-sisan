@@ -111,4 +111,4 @@ Power BI Desktop (Power Query, DAX, modelagem estrela) · Node.js (preparação 
 
 ---
 
-**Marcos Faria**, Analista de BI · [GitHub](https://github.com/marcos-ti)
+**Marcos Faria**, Analista de BI · [LinkedIn](https://www.linkedin.com/in/marcosavf/) · [GitHub](https://github.com/marcos-ti)
